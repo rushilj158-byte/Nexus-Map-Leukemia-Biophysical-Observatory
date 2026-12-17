@@ -1,0 +1,1619 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NEXUS-MAP — Leukemia Biophysical Observatory</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500&family=JetBrains+Mono:wght@300;400;500&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <style>
+    :root {
+      --bg: #000000;
+      --surface: #040404;
+      --line: rgba(255, 255, 255, 0.09);
+      --line-strong: rgba(255, 255, 255, 0.22);
+      --ink: #ffffff;
+      --muted: #8a8a8f;
+      --dim: #4c4c52;
+    }
+
+    * { box-sizing: border-box; }
+    html {
+      background: var(--bg);
+      color: var(--ink);
+      scroll-behavior: smooth;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      overflow-x: hidden;
+      cursor: none;
+    }
+    @media (pointer: coarse) {
+      body { cursor: auto; }
+      #customCursor, #customCursorDot { display: none !important; }
+    }
+
+    .font-display { font-family: 'Space Grotesk', sans-serif; }
+    .font-mono { font-family: 'JetBrains Mono', monospace; }
+
+    /* Live Black-Water Fluid Ripple Canvas */
+    #waterCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+      display: block;
+    }
+
+    /* Subtle dark atmospheric sheen so typography remains razor-sharp */
+    .water-vignette {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      pointer-events: none;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(0, 0, 0, 0.08) 0%, rgba(0, 0, 0, 0.78) 100%),
+        linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.05) 18%, rgba(0, 0, 0, 0.05) 82%, rgba(0, 0, 0, 0.85) 100%);
+    }
+
+    main, header, footer {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Custom Magnetic Ring + Dot Cursor */
+    #customCursor {
+      position: fixed;
+      top: 0; left: 0;
+      width: 34px; height: 34px;
+      margin-left: -17px; margin-top: -17px;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.48);
+      pointer-events: none;
+      z-index: 9999;
+      transition: width 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+                  height 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+                  margin 0.28s cubic-bezier(0.16, 1, 0.3, 1),
+                  border-color 0.25s ease,
+                  background-color 0.25s ease;
+      mix-blend-mode: difference;
+    }
+    #customCursor.is-hover {
+      width: 60px; height: 60px;
+      margin-left: -30px; margin-top: -30px;
+      border-color: rgba(255, 255, 255, 0.9);
+      background-color: rgba(255, 255, 255, 0.07);
+    }
+    #customCursor.is-down {
+      width: 24px; height: 24px;
+      margin-left: -12px; margin-top: -12px;
+      background-color: rgba(255, 255, 255, 0.18);
+    }
+    #customCursorDot {
+      position: fixed;
+      top: 0; left: 0;
+      width: 4px; height: 4px;
+      margin-left: -2px; margin-top: -2px;
+      border-radius: 50%;
+      background: #ffffff;
+      pointer-events: none;
+      z-index: 10000;
+      mix-blend-mode: difference;
+    }
+
+    /* Hairline Brutalist Sliders */
+    input[type="range"].mono-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.2);
+      outline: none;
+      cursor: none;
+    }
+    @media (pointer: coarse) { input[type="range"].mono-slider { cursor: pointer; } }
+    input[type="range"].mono-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #ffffff;
+      border: 1px solid #000000;
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.65);
+      transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    input[type="range"].mono-slider::-webkit-slider-thumb:hover { transform: scale(1.35); }
+    input[type="range"].mono-slider::-moz-range-thumb {
+      width: 10px; height: 10px; border-radius: 50%;
+      background: #ffffff; border: 1px solid #000000;
+    }
+
+    /* Scroll-linked editorial reveal transitions */
+    .reveal {
+      opacity: 0;
+      transform: translateY(34px);
+      filter: blur(4px);
+      transition:
+        opacity 0.95s cubic-bezier(0.16, 1, 0.3, 1),
+        transform 0.95s cubic-bezier(0.16, 1, 0.3, 1),
+        filter 0.95s cubic-bezier(0.16, 1, 0.3, 1);
+      will-change: opacity, transform, filter;
+    }
+    .reveal.in-view {
+      opacity: 1;
+      transform: translateY(0);
+      filter: blur(0px);
+    }
+    .reveal-delay-1 { transition-delay: 0.08s; }
+    .reveal-delay-2 { transition-delay: 0.16s; }
+    .reveal-delay-3 { transition-delay: 0.24s; }
+
+    /* Razor-thin hairline divider */
+    .hairline-t { border-top: 1px solid var(--line); }
+    .hairline-b { border-bottom: 1px solid var(--line); }
+    .hairline-box {
+      border: 1px solid var(--line);
+      background: rgba(3, 3, 3, 0.68);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+
+    /* Minimal expandable glossary & essay accordions */
+    .acc-body {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.55s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.4s ease;
+      opacity: 0;
+    }
+    .acc-item.open .acc-body {
+      max-height: 2400px;
+      opacity: 1;
+    }
+    .acc-item.open .acc-plus {
+      transform: rotate(45deg);
+    }
+    .acc-plus {
+      transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* Simulation canvases */
+    .sim-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.55);
+    }
+  </style>
+</head>
+<body class="bg-black text-white selection:bg-white selection:text-black">
+
+  <!-- Custom Magnetic Cursor -->
+  <div id="customCursor"></div>
+  <div id="customCursorDot"></div>
+
+  <!-- Full-Viewport Interactive Black-Water Fluid Canvas -->
+  <canvas id="waterCanvas"></canvas>
+  <div class="water-vignette"></div>
+
+  <!-- Minimal Floating Top Bar + Hairline Scroll Progress -->
+  <header class="fixed top-0 left-0 right-0 z-50 bg-black/55 backdrop-blur-md hairline-b">
+    <div class="max-w-[1440px] mx-auto px-5 sm:px-10 h-14 flex items-center justify-between">
+      <a href="#hero" class="hover-target flex items-center gap-3 group">
+        <span class="w-1.5 h-1.5 rounded-full bg-white transition-transform duration-300 group-hover:scale-150"></span>
+        <span class="font-display text-sm tracking-[0.22em] font-medium uppercase">NEXUS-MAP</span>
+      </a>
+
+      <nav class="hidden md:flex items-center gap-6 font-mono text-[11px] uppercase tracking-[0.16em] text-[#8a8a8f]">
+        <a href="#ch1" data-nav="ch1" class="nav-link hover-target hover:text-white transition-colors">01 Rigidity</a>
+        <a href="#ch2" data-nav="ch2" class="nav-link hover-target hover:text-white transition-colors">02 Defects</a>
+        <a href="#ch3" data-nav="ch3" class="nav-link hover-target hover:text-white transition-colors">03 Casimir</a>
+        <a href="#ch4" data-nav="ch4" class="nav-link hover-target hover:text-white transition-colors">04 Wetting</a>
+        <a href="#matrix" data-nav="matrix" class="nav-link hover-target hover:text-white transition-colors">Matrix</a>
+        <a href="#essays" data-nav="essays" class="nav-link hover-target hover:text-white transition-colors">Essays</a>
+      </nav>
+
+      <div class="flex items-center gap-4 font-mono text-[11px] tracking-[0.14em] text-[#8a8a8f]">
+        <span id="activeSectionLabel" class="hidden sm:inline uppercase text-white">00 / INDEX</span>
+        <span id="scrollPct" class="tabular-nums w-10 text-right">00%</span>
+      </div>
+    </div>
+    <!-- Hairline scroll progress bar -->
+    <div class="w-full h-[1px] bg-white/5 relative">
+      <div id="scrollBar" class="h-[1px] bg-white w-0 transition-[width] duration-75 ease-out"></div>
+    </div>
+  </header>
+
+  <main>
+    <!-- =========================================================
+         HERO: Pitch-Black Editorial Title over Live Black Water
+         ========================================================= -->
+    <section id="hero" data-section="00 / INDEX" class="relative min-h-screen flex flex-col justify-between px-5 sm:px-10 pt-28 pb-10 max-w-[1440px] mx-auto">
+      <div class="flex items-center justify-between font-mono text-[11px] uppercase tracking-[0.2em] text-[#8a8a8f] reveal">
+        <span>Leukemia Biophysical Observatory</span>
+        <span>Rushil Jilla - Independent Researcher</span>
+      </div>
+
+      <div id="heroParallax" class="my-auto py-16">
+        <h1 class="font-display font-medium tracking-[-0.055em] leading-[0.88] text-[clamp(3.8rem,15.5vw,14rem)] text-white select-none reveal reveal-delay-1">
+          NEXUS-MAP
+        </h1>
+        <div class="mt-8 sm:mt-10 grid grid-cols-1 md:grid-cols-12 gap-6 items-end reveal reveal-delay-2">
+          <p class="md:col-span-7 text-base sm:text-xl md:text-2xl font-light leading-relaxed tracking-[-0.015em] text-[#d4d4d8]">
+            Can the physics of a leukemia cell be written as one system?
+            <span class="text-[#8a8a8f]"> Four coupled soft-matter layers — membrane electromechanics, topological defects, critical receptor clustering, and nuclear condensate wetting.</span>
+          </p>
+          <div class="md:col-span-5 flex md:justify-end gap-4 font-mono text-[11px] uppercase tracking-[0.18em]">
+            <a href="#ch1" class="hover-target inline-flex items-center gap-3 px-6 py-3.5 border border-white/25 hover:bg-white hover:text-black transition-all duration-300">
+              <span>Enter Observatory</span>
+              <span>↓</span>
+            </a>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-6 hairline-t font-mono text-[11px] uppercase tracking-[0.16em] text-[#8a8a8f] reveal reveal-delay-3">
+        <span>Epistemic Split: 02 Evidence · 02 Hypotheses</span>
+        <span>Rushil Jilla - Independent Researcher</span>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CHAPTER 01: Persister Membranes & Flexoelectricity
+         ========================================================= -->
+    <section id="ch1" data-section="01 / RIGIDITY" class="min-h-screen py-24 sm:py-32 px-5 sm:px-10 max-w-[1440px] mx-auto hairline-t flex flex-col justify-center">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+        <!-- Editorial Column -->
+        <div class="lg:col-span-5 space-y-6 reveal">
+          <div class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em]">
+            <span class="text-white">Chapter 01</span>
+            <span class="text-[#4c4c52]">—</span>
+            <span class="text-[#8a8a8f]">Evidence + Bridge</span>
+          </div>
+          <h2 class="font-display text-4xl sm:text-6xl font-medium tracking-[-0.04em] leading-[0.98]">
+            Persister Membranes & Flexoelectricity
+          </h2>
+          <p class="text-[#8a8a8f] text-sm sm:text-base leading-relaxed font-light">
+            Drug-tolerant acute myeloid leukemia (AML) persister cells survive chemotherapy without new mutations by transiently rigidifying their plasma membrane through sphingomyelin enrichment and fatty-acid elongation.
+          </p>
+          <p class="text-[#8a8a8f] text-sm sm:text-base leading-relaxed font-light">
+            When a stiffened bilayer bends under vascular shear stress, local mean curvature <span class="font-mono text-white text-xs">H</span> induces a flexoelectric dipole density <span class="font-mono text-white text-xs">P<sub>f</sub> = 2e<sub>f</sub>H</span>, shifting surface potential <span class="font-mono text-white text-xs">ΔV</span>.
+          </p>
+
+          <!-- Controls -->
+          <div class="pt-6 space-y-6 hairline-t">
+            <div>
+              <div class="flex justify-between font-mono text-[11px] uppercase tracking-[0.14em] mb-3">
+                <span class="text-[#8a8a8f]">Bending Rigidity (κ)</span>
+                <span id="valKappa" class="text-white tabular-nums">24 k<sub>B</sub>T</span>
+              </div>
+              <input id="slKappa" type="range" min="10" max="65" value="24" class="mono-slider hover-target" />
+            </div>
+            <div>
+              <div class="flex justify-between font-mono text-[11px] uppercase tracking-[0.14em] mb-3">
+                <span class="text-[#8a8a8f]">Vascular Shear Stress (τ)</span>
+                <span id="valShear" class="text-white tabular-nums">1.4 Pa</span>
+              </div>
+              <input id="slShear" type="range" min="0.2" max="5.0" step="0.1" value="1.4" class="mono-slider hover-target" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-6 pt-4 hairline-t font-mono">
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f]">Surface Potential ΔV</div>
+                <div id="outDeltaV" class="text-2xl text-white mt-1 tabular-nums">0.0 mV</div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f]">Flexoelectric P<sub>f</sub></div>
+                <div id="outPf" class="text-2xl text-white mt-1 tabular-nums">0.0 pC/m</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Bilayer Canvas -->
+        <div class="lg:col-span-7 reveal reveal-delay-2">
+          <div class="hairline-box relative h-[360px] sm:h-[460px] w-full overflow-hidden">
+            <div class="absolute top-4 left-4 right-4 flex justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f] pointer-events-none z-10">
+              <span>3D Continuum Bilayer // Curvature & Dipole Field</span>
+              <span id="bilayerState">Baseline Fluid State</span>
+            </div>
+            <canvas id="bilayerCanvas" class="sim-canvas"></canvas>
+            <div class="absolute bottom-4 left-4 right-4 flex justify-between font-mono text-[10px] text-[#4c4c52] pointer-events-none">
+              <span>Helfrich Energy F = ½κ∫(2H)²dA · Dipole Vector = White Stem</span>
+              <span>3D Orthographic Projection</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CHAPTER 02: Topological Defects & Ferroptosis
+         ========================================================= -->
+    <section id="ch2" data-section="02 / DEFECTS" class="min-h-screen py-24 sm:py-32 px-5 sm:px-10 max-w-[1440px] mx-auto hairline-t flex flex-col justify-center">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+        <!-- Live Nematic Canvas -->
+        <div class="lg:col-span-7 order-2 lg:order-1 reveal reveal-delay-2">
+          <div class="hairline-box relative h-[380px] sm:h-[480px] w-full overflow-hidden hover-target">
+            <div class="absolute top-4 left-4 right-4 flex justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f] pointer-events-none z-10">
+              <span>3D Curved Director Manifold // ±1/2 Disclinations</span>
+              <span>PUFA Packing Stress</span>
+            </div>
+            <canvas id="defectCanvas" class="sim-canvas"></canvas>
+            <div class="absolute bottom-4 left-4 right-4 flex justify-between font-mono text-[10px] text-[#8a8a8f] pointer-events-none">
+              <span>Rods = Lipid Director · Cores = +1/2 &amp; −1/2 Singularities</span>
+              <span id="poreStatus" class="text-white">Intact Membrane</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Editorial Column -->
+        <div class="lg:col-span-5 order-1 lg:order-2 space-y-6 reveal">
+          <div class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em]">
+            <span class="text-white">Chapter 02</span>
+            <span class="text-[#4c4c52]">—</span>
+            <span class="text-[#8a8a8f]">Untested Hypothesis</span>
+          </div>
+          <h2 class="font-display text-4xl sm:text-6xl font-medium tracking-[-0.04em] leading-[0.98]">
+            Topological Defects & Ferroptosis
+          </h2>
+          <p class="text-[#8a8a8f] text-sm sm:text-base leading-relaxed font-light">
+            FLT3-mutant AML relies on polyunsaturated fatty acids (PUFAs), exposing blasts to ferroptosis. Asymmetric lipid peroxidation creates packing frustration that may nucleate <span class="font-mono text-white text-xs">±1/2</span> disclination defects.
+          </p>
+          <p class="text-[#8a8a8f] text-sm sm:text-base leading-relaxed font-light">
+            The 3D director manifold maps orientational rods across a curved bilayer patch where oxidized PUFA fraction controls defect core energy and pore nucleation risk.
+          </p>
+
+          <div class="pt-6 space-y-6 hairline-t">
+            <div>
+              <div class="flex justify-between font-mono text-[11px] uppercase tracking-[0.14em] mb-3">
+                <span class="text-[#8a8a8f]">Oxidized PUFA Fraction</span>
+                <span id="valPufa" class="text-white tabular-nums">28%</span>
+              </div>
+              <input id="slPufa" type="range" min="0" max="100" value="28" class="mono-slider hover-target" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-6 pt-4 hairline-t font-mono">
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f]">Defect Core Energy</div>
+                <div id="outDefectE" class="text-2xl text-white mt-1 tabular-nums">12.4 k<sub>B</sub>T</div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f]">Nucleation Threshold</div>
+                <div id="outPoreRisk" class="text-2xl text-white mt-1 tabular-nums">LOW</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CHAPTER 03: Critical Casimir CD36 Clustering
+         ========================================================= -->
+    <section id="ch3" data-section="03 / CASIMIR" class="min-h-screen py-24 sm:py-32 px-5 sm:px-10 max-w-[1440px] mx-auto hairline-t flex flex-col justify-center">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+        <div class="lg:col-span-5 space-y-6 reveal">
+          <div class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em]">
+            <span class="text-white">Chapter 03</span>
+            <span class="text-[#4c4c52]">—</span>
+            <span class="text-[#8a8a8f]">Untested Hypothesis</span>
+          </div>
+          <h2 class="font-display text-4xl sm:text-6xl font-medium tracking-[-0.04em] leading-[0.98]">
+            Critical Casimir CD36 Clustering
+          </h2>
+          <p class="text-[#8a8a8f] text-sm sm:text-base leading-relaxed font-light">
+            Near a lipid miscibility critical point (<span class="font-mono text-white text-xs">T → T<sub>c</sub></span>), thermal concentration fluctuations become long-ranged. Embedded CD36 receptors may experience fluctuation-induced Casimir attraction that clusters them without chemical bonding.
+          </p>
+
+          <div class="pt-6 space-y-6 hairline-t">
+            <div>
+              <div class="flex justify-between font-mono text-[11px] uppercase tracking-[0.14em] mb-3">
+                <span class="text-[#8a8a8f]">Temperature Offset (T − T<sub>c</sub>)</span>
+                <span id="valDt" class="text-white tabular-nums">2.8 K</span>
+              </div>
+              <input id="slDt" type="range" min="0.2" max="8.0" step="0.1" value="2.8" class="mono-slider hover-target" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-6 pt-4 hairline-t font-mono">
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f]">Correlation Length ξ</div>
+                <div id="outXi" class="text-2xl text-white mt-1 tabular-nums">1.5 nm</div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f]">CD36 Cluster Index</div>
+                <div id="outCluster" class="text-2xl text-white mt-1 tabular-nums">0.42</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3D Critical Casimir Membrane Lattice Canvas -->
+        <div class="lg:col-span-7 reveal reveal-delay-2">
+          <div class="hairline-box relative h-[380px] sm:h-[480px] w-full overflow-hidden">
+            <div class="absolute top-4 left-4 right-4 flex justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f] pointer-events-none z-10">
+              <span>3D Critical Lattice // Lipid Fluctuations</span>
+              <span>Bright Spheres = CD36 Dimers</span>
+            </div>
+            <canvas id="isingCanvas" class="sim-canvas"></canvas>
+            <div class="absolute bottom-4 left-4 right-4 flex justify-between font-mono text-[10px] text-[#4c4c52] pointer-events-none">
+              <span>ξ(T) = ξ₀ · |T − T<sub>c</sub>|<sup>−ν</sup>  (ν = 1)</span>
+              <span>3D Kawasaki Spin-Exchange</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         CHAPTER 04: NUP98 Condensate Wetting
+         ========================================================= -->
+    <section id="ch4" data-section="04 / WETTING" class="min-h-screen py-24 sm:py-32 px-5 sm:px-10 max-w-[1440px] mx-auto hairline-t flex flex-col justify-center">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+        <!-- 3D Wetting & Lamina Shell Canvas -->
+        <div class="lg:col-span-7 order-2 lg:order-1 reveal reveal-delay-2">
+          <div class="hairline-box relative h-[360px] sm:h-[460px] w-full overflow-hidden">
+            <div class="absolute top-4 left-4 right-4 flex justify-between font-mono text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f] pointer-events-none z-10">
+              <span>3D Lamina Shell // NUP98 Condensate Wetting</span>
+              <span>Capillary Indentation</span>
+            </div>
+            <canvas id="wettingCanvas" class="sim-canvas"></canvas>
+            <div class="absolute bottom-4 left-4 right-4 flex justify-between font-mono text-[10px] text-[#4c4c52] pointer-events-none">
+              <span>Laplace Pressure ΔP = 2γ / R</span>
+              <span id="outContactAngle">θ = 112°</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="lg:col-span-5 order-1 lg:order-2 space-y-6 reveal">
+          <div class="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.2em]">
+            <span class="text-white">Chapter 04</span>
+            <span class="text-[#4c4c52]">—</span>
+            <span class="text-[#8a8a8f]">Evidence + Model</span>
+          </div>
+          <h2 class="font-display text-4xl sm:text-6xl font-medium tracking-[-0.04em] leading-[0.98]">
+            NUP98 Condensate Wetting
+          </h2>
+          <p class="text-[#8a8a8f] text-sm sm:text-base leading-relaxed font-light">
+            NUP98 fusion oncoproteins drive pediatric and adult AML via liquid-liquid phase separation. This 3D capillary model tests whether droplet surface tension <span class="font-mono text-white text-xs">γ</span> exerts enough Laplace pressure to physically indent a softened nuclear lamina shell.
+          </p>
+
+          <div class="pt-6 space-y-6 hairline-t">
+            <div>
+              <div class="flex justify-between font-mono text-[11px] uppercase tracking-[0.14em] mb-3">
+                <span class="text-[#8a8a8f]">Surface Tension (γ)</span>
+                <span id="valGamma" class="text-white tabular-nums">14 μN/m</span>
+              </div>
+              <input id="slGamma" type="range" min="2" max="35" value="14" class="mono-slider hover-target" />
+            </div>
+            <div>
+              <div class="flex justify-between font-mono text-[11px] uppercase tracking-[0.14em] mb-3">
+                <span class="text-[#8a8a8f]">Lamina Bending Stiffness</span>
+                <span id="valLamina" class="text-white tabular-nums">40%</span>
+              </div>
+              <input id="slLamina" type="range" min="10" max="95" value="40" class="mono-slider hover-target" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-6 pt-4 hairline-t font-mono">
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f]">Laplace ΔP (R=0.8μm)</div>
+                <div id="outLaplace" class="text-2xl text-white mt-1 tabular-nums">35.0 Pa</div>
+              </div>
+              <div>
+                <div class="text-[10px] uppercase tracking-[0.18em] text-[#8a8a8f]">Indentation Depth</div>
+                <div id="outIndent" class="text-2xl text-white mt-1 tabular-nums">64 nm</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         EVIDENCE VS HYPOTHESIS MATRIX & GLOSSARY
+         ========================================================= -->
+    <section id="matrix" data-section="05 / MATRIX" class="py-24 sm:py-32 px-5 sm:px-10 max-w-[1440px] mx-auto hairline-t">
+      <div class="reveal mb-14">
+        <div class="font-mono text-[11px] uppercase tracking-[0.2em] text-[#8a8a8f] mb-4">Epistemic Audit & Falsification</div>
+        <h2 class="font-display text-4xl sm:text-6xl font-medium tracking-[-0.04em] max-w-3xl leading-[0.98]">
+          Evidence vs. Hypothesis Matrix
+        </h2>
+      </div>
+
+      <!-- Borderless Hairline Table -->
+      <div class="overflow-x-auto reveal reveal-delay-1">
+        <table class="w-full text-left border-collapse min-w-[780px]">
+          <thead>
+            <tr class="hairline-b font-mono text-[10px] uppercase tracking-[0.2em] text-[#8a8a8f]">
+              <th class="py-4 pr-6 font-normal">Layer / Mechanism</th>
+              <th class="py-4 px-4 font-normal">Status</th>
+              <th class="py-4 px-4 font-normal">AML Subtype Scope</th>
+              <th class="py-4 pl-4 font-normal">Kill Criterion (What Proves It Wrong)</th>
+            </tr>
+          </thead>
+          <tbody class="text-sm font-light divide-y divide-white/[0.08]">
+            <tr class="hover:bg-white/[0.02] transition-colors">
+              <td class="py-6 pr-6 text-white font-normal">01 · Persister Rigidity & Flexoelectricity</td>
+              <td class="py-6 px-4 font-mono text-[10px] uppercase tracking-widest text-white">Evidence / Bridge</td>
+              <td class="py-6 px-4 text-[#8a8a8f]">Drug-tolerant persister (DTP) blasts</td>
+              <td class="py-6 pl-4 text-[#8a8a8f]">Surface potential shift ΔV &lt; 2 mV between rigidified persisters and baseline blasts across 10–40 k<sub>B</sub>T.</td>
+            </tr>
+            <tr class="hover:bg-white/[0.02] transition-colors">
+              <td class="py-6 pr-6 text-white font-normal">02 · Topological Defects & Ferroptosis</td>
+              <td class="py-6 px-4 font-mono text-[10px] uppercase tracking-widest text-[#8a8a8f]">Hypothesis</td>
+              <td class="py-6 px-4 text-[#8a8a8f]">FLT3-ITD mutant AML (PUFA-high)</td>
+              <td class="py-6 pl-4 text-[#8a8a8f]">Zero spatial correlation between BODIPY-C11 peroxidation hot-spots and lipid-order defect cores in FLIM.</td>
+            </tr>
+            <tr class="hover:bg-white/[0.02] transition-colors">
+              <td class="py-6 pr-6 text-white font-normal">03 · Critical Casimir CD36 Clustering</td>
+              <td class="py-6 px-4 font-mono text-[10px] uppercase tracking-widest text-[#8a8a8f]">Hypothesis</td>
+              <td class="py-6 px-4 text-[#8a8a8f]">CD36+ relapsing leukemia stem cells</td>
+              <td class="py-6 pl-4 text-[#8a8a8f]">CD36 cluster fraction stays invariant across controlled 31°C → 37°C fluidity sweeps with actin disrupted.</td>
+            </tr>
+            <tr class="hover:bg-white/[0.02] transition-colors">
+              <td class="py-6 pr-6 text-white font-normal">04 · NUP98 Condensate Wetting</td>
+              <td class="py-6 px-4 font-mono text-[10px] uppercase tracking-widest text-white">Evidence / Model</td>
+              <td class="py-6 px-4 text-[#8a8a8f]">NUP98-rearranged pediatric/adult AML</td>
+              <td class="py-6 pl-4 text-[#8a8a8f]">Nuclear lamina aberrations persist identically after dissolving NUP98 droplets with 1,6-hexanediol.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Minimal Expandable Glossary / Archive -->
+      <div class="mt-24 grid grid-cols-1 lg:grid-cols-12 gap-12 reveal reveal-delay-2">
+        <div class="lg:col-span-4">
+          <div class="font-mono text-[11px] uppercase tracking-[0.2em] text-[#8a8a8f] mb-2">Reference Archive</div>
+          <h3 class="font-display text-2xl sm:text-3xl font-medium tracking-[-0.03em]">Glossary & Key Terms</h3>
+        </div>
+        <div class="lg:col-span-8 hairline-t">
+          <div class="acc-item hairline-b">
+            <button class="acc-trigger hover-target w-full py-5 flex items-center justify-between text-left">
+              <span class="font-display text-lg">Flexoelectricity (e<sub>f</sub>)</span>
+              <span class="acc-plus font-mono text-xl text-[#8a8a8f]">+</span>
+            </button>
+            <div class="acc-body pb-5 text-sm text-[#8a8a8f] font-light leading-relaxed">
+              Linear electromechanical coupling in which mechanical membrane curvature induces an electrical polarization dipole density across the bilayer thickness.
+            </div>
+          </div>
+          <div class="acc-item hairline-b">
+            <button class="acc-trigger hover-target w-full py-5 flex items-center justify-between text-left">
+              <span class="font-display text-lg">±1/2 Topological Disclination</span>
+              <span class="acc-plus font-mono text-xl text-[#8a8a8f]">+</span>
+            </button>
+            <div class="acc-body pb-5 text-sm text-[#8a8a8f] font-light leading-relaxed">
+              A point singularity in a 2D nematic orientational lipid field where local molecular alignment becomes undefined, focusing elastic strain and curvature.
+            </div>
+          </div>
+          <div class="acc-item hairline-b">
+            <button class="acc-trigger hover-target w-full py-5 flex items-center justify-between text-left">
+              <span class="font-display text-lg">Critical Casimir Force</span>
+              <span class="acc-plus font-mono text-xl text-[#8a8a8f]">+</span>
+            </button>
+            <div class="acc-body pb-5 text-sm text-[#8a8a8f] font-light leading-relaxed">
+              A soft-matter fluctuation-induced force acting between transmembrane protein inclusions when the surrounding lipid membrane approaches a miscibility critical point.
+            </div>
+          </div>
+          <div class="acc-item hairline-b">
+            <button class="acc-trigger hover-target w-full py-5 flex items-center justify-between text-left">
+              <span class="font-display text-lg">Laplace Pressure (ΔP = 2γ/R)</span>
+              <span class="acc-plus font-mono text-xl text-[#8a8a8f]">+</span>
+            </button>
+            <div class="acc-body pb-5 text-sm text-[#8a8a8f] font-light leading-relaxed">
+              The internal pressure jump across a curved liquid-liquid condensate interface, proportional to surface tension γ and inversely proportional to droplet radius R.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         SIX COMPLETE RESEARCH ESSAYS (EVIDENCE, QUOTES, WORKS CITED)
+         ========================================================= -->
+    <section id="essays" data-section="06 / ESSAYS" class="py-24 sm:py-32 px-5 sm:px-10 max-w-[1440px] mx-auto hairline-t">
+      <div class="reveal mb-14 flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+        <div>
+          <div class="font-mono text-[11px] uppercase tracking-[0.2em] text-[#8a8a8f] mb-4">Monograph · Primary Literature &amp; Citations</div>
+          <h2 class="font-display text-4xl sm:text-6xl font-medium tracking-[-0.04em] max-w-3xl leading-[0.98]">
+            Six Research Essays
+          </h2>
+        </div>
+        <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-[#8a8a8f]">
+          Rushil Jilla - Independent Researcher
+        </div>
+      </div>
+
+      <div class="hairline-t reveal reveal-delay-1">
+        <!-- Essay 1 -->
+        <article class="acc-item hairline-b">
+          <button class="acc-trigger hover-target w-full py-6 flex items-center justify-between text-left gap-6">
+            <div>
+              <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8a8a8f] block mb-1">Essay 01 · Empirical Evidence</span>
+              <span class="font-display text-xl sm:text-2xl font-medium tracking-[-0.02em]">Persister Membrane Rigidity &amp; Chemo/Immune Tradeoffs</span>
+            </div>
+            <span class="acc-plus font-mono text-2xl text-[#8a8a8f] shrink-0">+</span>
+          </button>
+          <div class="acc-body pb-8 space-y-5 text-sm sm:text-base text-[#d4d4d8] font-light leading-relaxed">
+            <p>
+              Acute myeloid leukemia drug-tolerant persister (DTP) cells enter a reversible, non-mutational state under cytotoxic stress. Empirical lipidomic and biophysical measurements show that surviving AML cells remodel their plasma membrane toward higher order and rigidity via fatty-acid elongation and sphingomyelin accumulation, reducing passive intracellular accumulation of anthracyclines such as daunorubicin.
+            </p>
+            <p class="text-[#8a8a8f]">
+              Crucially, this biophysical defense carries an immunological tradeoff: stiffening the leukemic membrane increases susceptibility to T-cell-mediated cytotoxicity (including double-negative T cells), and removing drug pressure reverses membrane rigidity alongside proliferative recovery.
+            </p>
+            <blockquote class="border-l border-white/30 pl-5 py-1 italic text-[#d4d4d8]">
+              “Although resistant to chemotherapy, the increased membrane rigidity rendered AML cells more susceptible to T-cell-mediated killing.”
+              <footer class="not-italic font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8a8f] mt-2">— Morgenstern et al., Haematologica (2025)</footer>
+            </blockquote>
+            <div class="pt-3 hairline-t font-mono text-xs text-[#8a8a8f] space-y-1">
+              <div class="uppercase tracking-[0.18em] text-white text-[10px] mb-2">Works Cited</div>
+              <div>Morgenstern, Y., Lee, J., Na, Y., Lieng, B. Y., Ly, N. S., et al. (2025). Acute myeloid leukemia drug-tolerant persister cells survive chemotherapy by transiently increasing plasma membrane rigidity, that also increases their sensitivity to immune cell killing. Haematologica, 110(4), 893–903. https://doi.org/10.3324/haematol.2024.286299</div>
+              <div>Frontiers in Medicine Review (2025). Drug-tolerant persister cells in acute myeloid leukemia. https://doi.org/10.3389/fmed.2025.1586552</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Essay 2 -->
+        <article class="acc-item hairline-b">
+          <button class="acc-trigger hover-target w-full py-6 flex items-center justify-between text-left gap-6">
+            <div>
+              <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8a8a8f] block mb-1">Essay 02 · Electromechanical Bridge</span>
+              <span class="font-display text-xl sm:text-2xl font-medium tracking-[-0.02em]">Flexoelectric Coupling in Deformed Leukemia Blasts</span>
+            </div>
+            <span class="acc-plus font-mono text-2xl text-[#8a8a8f] shrink-0">+</span>
+          </button>
+          <div class="acc-body pb-8 space-y-5 text-sm sm:text-base text-[#d4d4d8] font-light leading-relaxed">
+            <p>
+              Biological lipid bilayers act as soft electromechanical dielectrics in which spatial gradients of curvature induce electrical polarization—a phenomenon termed flexoelectricity. In continuum models of curved bilayers, mean curvature couples to polarization density and renormalizes effective mechanical and electrical response under thermal fluctuations.
+            </p>
+            <p class="text-[#8a8a8f]">
+              In NEXUS-MAP, coupling persister membrane stiffening to flexoelectricity frames an open bridge hypothesis: when rigidified or shear-deformed blasts curve across microvasculature or immune synapses, curvature-induced polarization may locally shift interfacial potential alongside lipid packing effects.
+            </p>
+            <blockquote class="border-l border-white/30 pl-5 py-1 italic text-[#d4d4d8]">
+              “Specifically, flexoelectricity refers to the development of polarization upon change in membrane curvature.”
+              <footer class="not-italic font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8a8f] mt-2">— Physical Review E (2013)</footer>
+            </blockquote>
+            <div class="pt-3 hairline-t font-mono text-xs text-[#8a8a8f] space-y-1">
+              <div class="uppercase tracking-[0.18em] text-white text-[10px] mb-2">Works Cited</div>
+              <div>Ahmadi, A., et al. (2013). Apparent flexoelectricity in lipid bilayer membranes due to external charges and dipoles. Physical Review E, 88(5), 050701. https://doi.org/10.1103/PhysRevE.88.050701</div>
+              <div>Longo, M. L., et al. (2013). Flexoelectricity and thermal fluctuations of lipid bilayer membranes. Physical Review E.</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Essay 3 -->
+        <article class="acc-item hairline-b">
+          <button class="acc-trigger hover-target w-full py-6 flex items-center justify-between text-left gap-6">
+            <div>
+              <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8a8a8f] block mb-1">Essay 03 · Hypothesis</span>
+              <span class="font-display text-xl sm:text-2xl font-medium tracking-[-0.02em]">Topological Lipid Defects &amp; Ferroptosis Vulnerability</span>
+            </div>
+            <span class="acc-plus font-mono text-2xl text-[#8a8a8f] shrink-0">+</span>
+          </button>
+          <div class="acc-body pb-8 space-y-5 text-sm sm:text-base text-[#d4d4d8] font-light leading-relaxed">
+            <p>
+              Ferroptosis is an iron-dependent regulated cell death driven by lethal accumulation of lipid peroxides and impaired lipid-peroxide detoxification (such as GPX4 inhibition). In leukemia, iron homeostasis, reactive oxygen species, and polyunsaturated fatty acid unsaturation strongly shape sensitivity to ferroptotic stress.
+            </p>
+            <p class="text-[#8a8a8f]">
+              NEXUS-MAP proposes as a testable hypothesis that local orientational frustration and ±1/2 disclination-like packing defects in PUFA-rich membranes concentrate strain and peroxidized acyl chains, lowering the barrier to membrane destabilization unless counterbalanced by saturated/rigid lipid remodeling.
+            </p>
+            <blockquote class="border-l border-white/30 pl-5 py-1 italic text-[#d4d4d8]">
+              “In summary, the accumulation of ROS and the increase of lipid peroxidation are associated with ferroptosis. The level and activity of GPX4 can affect the level of ferroptosis.”
+              <footer class="not-italic font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8a8f] mt-2">— Ferroptosis in Hematological Malignant Tumors, PMC (2023)</footer>
+            </blockquote>
+            <div class="pt-3 hairline-t font-mono text-xs text-[#8a8a8f] space-y-1">
+              <div class="uppercase tracking-[0.18em] text-white text-[10px] mb-2">Works Cited</div>
+              <div>Ferroptosis in hematological malignant tumors (2023). PubMed Central (PMC10149970). https://pmc.ncbi.nlm.nih.gov/articles/PMC10149970/</div>
+              <div>Oncology Reports (2025). Targeting cell death pathways in acute myeloid leukemia. https://doi.org/10.3892/or.2025.9005</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Essay 4 -->
+        <article class="acc-item hairline-b">
+          <button class="acc-trigger hover-target w-full py-6 flex items-center justify-between text-left gap-6">
+            <div>
+              <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8a8a8f] block mb-1">Essay 04 · Evidence + Hypothesis</span>
+              <span class="font-display text-xl sm:text-2xl font-medium tracking-[-0.02em]">CD36 Receptor Clustering &amp; Relapse Mechanics</span>
+            </div>
+            <span class="acc-plus font-mono text-2xl text-[#8a8a8f] shrink-0">+</span>
+          </button>
+          <div class="acc-body pb-8 space-y-5 text-sm sm:text-base text-[#d4d4d8] font-light leading-relaxed">
+            <p>
+              CD36 is repeatedly linked to poor prognosis, therapy resistance, extramedullary infiltration, and relapse in acute myeloid leukemia, acting through both lipid metabolism/transport and adhesive/migratory signaling such as thrombospondin-1 interaction.
+            </p>
+            <p class="text-[#8a8a8f]">
+              In parallel, soft-matter theory and simulations demonstrate that transmembrane inclusions embedded in membranes near a lipid demixing critical point experience long-ranged critical Casimir interactions that promote clustering and cooperative behavior. NEXUS-MAP treats CD36 clustering via critical membrane fluctuations as a falsifiable hypothesis distinct from canonical ligand/cytoskeleton clustering.
+            </p>
+            <blockquote class="border-l border-white/30 pl-5 py-1 italic text-[#d4d4d8]">
+              “CD36 was dispensable for lipid uptake but fostered blast migration through its binding with thrombospondin-1.”
+              <footer class="not-italic font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8a8f] mt-2">— CD36 Drives Metastasis and Relapse in AML (PMC10472106)</footer>
+            </blockquote>
+            <div class="pt-3 hairline-t font-mono text-xs text-[#8a8a8f] space-y-1">
+              <div class="uppercase tracking-[0.18em] text-white text-[10px] mb-2">Works Cited</div>
+              <div>CD36 Drives Metastasis and Relapse in Acute Myeloid Leukemia (2023). PubMed Central (PMC10472106). https://pmc.ncbi.nlm.nih.gov/articles/PMC10472106/</div>
+              <div>PRX Life (2024). Ion Channels in Critical Membranes: Clustering, Cooperativity, and Memory Effects. https://doi.org/10.1103/PRXLife.2.013007</div>
+              <div>arXiv:1706.00905. On The Critical Casimir Interaction Between Anisotropic Inclusions.</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Essay 5 -->
+        <article class="acc-item hairline-b">
+          <button class="acc-trigger hover-target w-full py-6 flex items-center justify-between text-left gap-6">
+            <div>
+              <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8a8a8f] block mb-1">Essay 05 · Empirical Evidence + Model</span>
+              <span class="font-display text-xl sm:text-2xl font-medium tracking-[-0.02em]">NUP98 Nuclear Condensates &amp; Lamina Stress</span>
+            </div>
+            <span class="acc-plus font-mono text-2xl text-[#8a8a8f] shrink-0">+</span>
+          </button>
+          <div class="acc-body pb-8 space-y-5 text-sm sm:text-base text-[#d4d4d8] font-light leading-relaxed">
+            <p>
+              NUP98 fusion oncoproteins pair phenylalanine-glycine (FG) intrinsically disordered regions with transcriptional or chromatin-associated partners, driving biomolecular condensation and leukemogenic gene expression programs in AML. Studies of NUP98 fusions also document perturbed nuclear envelope and lamina-associated protein organization.
+            </p>
+            <p class="text-[#8a8a8f]">
+              NEXUS-MAP models condensate wetting and Laplace pressure against a deformable nuclear lamina while explicitly testing whether nuclear envelope phenotypes arise from mechanical/capillary forces, direct biochemical/chromatin interactions, or both.
+            </p>
+            <blockquote class="border-l border-white/30 pl-5 py-1 italic text-[#d4d4d8]">
+              “Thus, we propose that IDR-containing fusion proteins combine biomolecular condensation with transcriptional control to induce cancer.”
+              <footer class="not-italic font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8a8f] mt-2">— Nature Structural &amp; Molecular Biology (2021)</footer>
+            </blockquote>
+            <div class="pt-3 hairline-t font-mono text-xs text-[#8a8a8f] space-y-1">
+              <div class="uppercase tracking-[0.18em] text-white text-[10px] mb-2">Works Cited</div>
+              <div>Chandra, B., et al. (2021). Biomolecular condensation of NUP98 fusion proteins drives leukemogenic gene expression. Nature Structural &amp; Molecular Biology, 28(2), 190–201. https://doi.org/10.1038/s41594-020-00550-w</div>
+              <div>Nuclear Phase Separation Drives NPM1-mutant Acute Myeloid Leukemia (2025). PubMed Central (PMC12154763).</div>
+            </div>
+          </div>
+        </article>
+
+        <!-- Essay 6 -->
+        <article class="acc-item hairline-b">
+          <button class="acc-trigger hover-target w-full py-6 flex items-center justify-between text-left gap-6">
+            <div>
+              <span class="font-mono text-[10px] uppercase tracking-[0.2em] text-[#8a8a8f] block mb-1">Essay 06 · Methodology</span>
+              <span class="font-display text-xl sm:text-2xl font-medium tracking-[-0.02em]">Falsifiability, Kill Criteria &amp; Epistemic Boundaries</span>
+            </div>
+            <span class="acc-plus font-mono text-2xl text-[#8a8a8f] shrink-0">+</span>
+          </button>
+          <div class="acc-body pb-8 space-y-5 text-sm sm:text-base text-[#d4d4d8] font-light leading-relaxed">
+            <p>
+              Unifying distinct biophysical phenomena across length scales—from angstrom-scale lipid tails and nanometer curvature to micron-scale nuclear condensates—risks overfitting metaphors to biology unless every cross-layer claim carries an explicit falsification condition.
+            </p>
+            <p class="text-[#8a8a8f]">
+              NEXUS-MAP separates established empirical observations from speculative hypotheses, defines concrete kill criteria for each layer, and maintains a strict boundary: this framework is a theoretical and computational research observatory, not medical advice or a clinical treatment protocol.
+            </p>
+            <blockquote class="border-l border-white/30 pl-5 py-1 italic text-[#d4d4d8]">
+              “While we demonstrated that DTP cells have increased plasma membrane rigidity, we concede that DTP cells also transiently upregulate other mechanisms that confer chemoresistance.”
+              <footer class="not-italic font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8a8f] mt-2">— Morgenstern et al., Haematologica (2025)</footer>
+            </blockquote>
+            <div class="pt-3 hairline-t font-mono text-xs text-[#8a8a8f] space-y-1">
+              <div class="uppercase tracking-[0.18em] text-white text-[10px] mb-2">Works Cited</div>
+              <div>Morgenstern, Y., et al. (2025). Acute myeloid leukemia drug-tolerant persister cells survive chemotherapy by transiently increasing plasma membrane rigidity... Haematologica, 110(4), 893–903.</div>
+              <div>Popper, K. (1959). The Logic of Scientific Discovery. Routledge (Foundational falsifiability principle applied to hypothesis kill criteria).</div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+  </main>
+
+  <!-- Minimal Brutalist Footer -->
+  <footer class="py-16 px-5 sm:px-10 max-w-[1440px] mx-auto hairline-t">
+    <div class="flex flex-col md:flex-row md:items-end justify-between gap-10">
+      <div class="space-y-4">
+        <div class="font-display text-2xl sm:text-3xl tracking-[-0.03em] font-medium">NEXUS-MAP</div>
+        <div class="font-mono text-[11px] uppercase tracking-[0.16em] text-white">Rushil Jilla - Independent Researcher</div>
+        <p class="font-mono text-[11px] uppercase tracking-[0.14em] text-[#8a8a8f] max-w-md leading-relaxed">
+          Theoretical biophysics research framework exploring coupled soft-matter layers in acute myeloid leukemia. Not medical advice or clinical guidance.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3 font-mono text-[11px] uppercase tracking-[0.16em]">
+        <button id="pulseWaveBtn" class="hover-target px-5 py-3 border border-white/25 hover:bg-white hover:text-black transition-all duration-300">
+          Pulse Wave
+        </button>
+        <button id="resetWaterBtn" class="hover-target px-5 py-3 border border-white/15 text-[#8a8a8f] hover:text-white hover:border-white/40 transition-all duration-300">
+          Reset Water
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    /*************************************************************************
+     * 1. LIVE BLACK-WATER FLUID RIPPLE & CAUSTICS CANVAS
+     * Glossy dark liquid surface reacting to cursor movement and clicks.
+     *************************************************************************/
+    const waterCanvas = document.getElementById('waterCanvas');
+    const wCtx = waterCanvas.getContext('2d');
+    let ww = window.innerWidth;
+    let wh = window.innerHeight;
+    let wDpr = Math.min(window.devicePixelRatio || 1, 2);
+
+    function resizeWater() {
+      ww = window.innerWidth;
+      wh = window.innerHeight;
+      waterCanvas.width = ww * wDpr;
+      waterCanvas.height = wh * wDpr;
+      wCtx.setTransform(wDpr, 0, 0, wDpr, 0, 0);
+    }
+    window.addEventListener('resize', resizeWater);
+    resizeWater();
+
+    // Pointer state for smooth lerp cursor & wake spawning
+    const pointer = {
+      x: ww * 0.5, y: wh * 0.5,
+      tx: ww * 0.5, ty: wh * 0.5,
+      vx: 0, vy: 0,
+      lastSpawnX: ww * 0.5, lastSpawnY: wh * 0.5,
+    };
+
+    const ripples = [];
+    const wakeParticles = [];
+
+    function spawnRipple(x, y, maxR = 260, strength = 1.0, speed = 2.6) {
+      ripples.push({ x, y, r: 6, maxR, alpha: Math.min(0.65, strength * 0.42), speed, strength });
+      if (ripples.length > 42) ripples.shift();
+    }
+
+    function spawnWake(x, y, vx, vy) {
+      wakeParticles.push({
+        x, y,
+        vx: -vx * 0.08 + (Math.random() - 0.5) * 0.6,
+        vy: -vy * 0.08 + (Math.random() - 0.5) * 0.6,
+        r: Math.random() * 1.8 + 0.6,
+        life: 1.0,
+      });
+      if (wakeParticles.length > 90) wakeParticles.shift();
+    }
+
+    // Custom Cursor Elements
+    const cursorRing = document.getElementById('customCursor');
+    const cursorDot = document.getElementById('customCursorDot');
+
+    window.addEventListener('pointermove', (e) => {
+      pointer.tx = e.clientX;
+      pointer.ty = e.clientY;
+    }, { passive: true });
+
+    window.addEventListener('pointerdown', (e) => {
+      cursorRing.classList.add('is-down');
+      // Concentric deep shockwave on click
+      spawnRipple(e.clientX, e.clientY, 440, 1.35, 4.2);
+      setTimeout(() => spawnRipple(e.clientX, e.clientY, 320, 0.9, 3.3), 85);
+      setTimeout(() => spawnRipple(e.clientX, e.clientY, 200, 0.6, 2.5), 160);
+    });
+    window.addEventListener('pointerup', () => cursorRing.classList.remove('is-down'));
+
+    // Hover state for interactive elements
+    document.addEventListener('pointerover', (e) => {
+      if (e.target.closest('.hover-target, a, button, input')) {
+        cursorRing.classList.add('is-hover');
+      }
+    });
+    document.addEventListener('pointerout', (e) => {
+      if (e.target.closest('.hover-target, a, button, input')) {
+        cursorRing.classList.remove('is-hover');
+      }
+    });
+
+    // Footer water controls
+    document.getElementById('pulseWaveBtn').addEventListener('click', () => {
+      for (let i = 0; i < 4; i++) {
+        setTimeout(() => spawnRipple(ww * 0.5, wh * 0.5, Math.max(ww, wh) * 0.72, 1.25 - i * 0.2, 4.6), i * 110);
+      }
+    });
+    document.getElementById('resetWaterBtn').addEventListener('click', () => {
+      ripples.length = 0;
+      wakeParticles.length = 0;
+    });
+
+    // Seed subtle ambient ripples on black water
+    let ambientTimer = 0;
+    function renderWater(t) {
+      // Smooth cursor lerp
+      const prevX = pointer.x;
+      const prevY = pointer.y;
+      pointer.x += (pointer.tx - pointer.x) * 0.16;
+      pointer.y += (pointer.ty - pointer.y) * 0.16;
+      pointer.vx = pointer.x - prevX;
+      pointer.vy = pointer.y - prevY;
+
+      cursorRing.style.transform = `translate3d(${pointer.x}px, ${pointer.y}px, 0)`;
+      cursorDot.style.transform = `translate3d(${pointer.tx}px, ${pointer.ty}px, 0)`;
+
+      // Spawn ripples along cursor wake
+      const dist = Math.hypot(pointer.x - pointer.lastSpawnX, pointer.y - pointer.lastSpawnY);
+      if (dist > 24) {
+        const speed = Math.min(1.4, dist / 30);
+        spawnRipple(pointer.x, pointer.y, 170 + speed * 110, 0.52 + speed * 0.35, 2.2 + speed * 1.1);
+        spawnWake(pointer.x, pointer.y, pointer.vx, pointer.vy);
+        pointer.lastSpawnX = pointer.x;
+        pointer.lastSpawnY = pointer.y;
+      }
+
+      // Ambient slow droplets
+      ambientTimer += 1;
+      if (ambientTimer > 140) {
+        ambientTimer = 0;
+        spawnRipple(Math.random() * ww, Math.random() * wh, 300, 0.38, 1.6);
+      }
+
+      // Pure pitch-black base
+      wCtx.fillStyle = '#000000';
+      wCtx.fillRect(0, 0, ww, wh);
+
+      // Subtle glossy mercury caustic sheen following the cursor
+      const sheen = wCtx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 380);
+      sheen.addColorStop(0, 'rgba(255, 255, 255, 0.068)');
+      sheen.addColorStop(0.32, 'rgba(200, 205, 215, 0.024)');
+      sheen.addColorStop(1, 'rgba(0, 0, 0, 0)');
+      wCtx.fillStyle = sheen;
+      wCtx.fillRect(0, 0, ww, wh);
+
+      // Slow drifting dark-water caustic waves
+      wCtx.save();
+      wCtx.strokeStyle = 'rgba(255, 255, 255, 0.022)';
+      wCtx.lineWidth = 1;
+      for (let i = 0; i < 6; i++) {
+        const yBase = (wh / 6) * i + Math.sin(t * 0.00035 + i * 1.4) * 28;
+        wCtx.beginPath();
+        for (let x = 0; x <= ww; x += 28) {
+          const dy = Math.sin(x * 0.0032 + t * 0.0006 + i * 1.7) * 18 +
+                     Math.cos(x * 0.007 - t * 0.0004) * 7;
+          if (x === 0) wCtx.moveTo(x, yBase + dy);
+          else wCtx.lineTo(x, yBase + dy);
+        }
+        wCtx.stroke();
+      }
+      wCtx.restore();
+
+      // Render concentric glossy ripples
+      for (let i = ripples.length - 1; i >= 0; i--) {
+        const rp = ripples[i];
+        rp.r += rp.speed;
+        const progress = rp.r / rp.maxR;
+        const a = rp.alpha * Math.pow(1 - progress, 1.85);
+        if (progress >= 1 || a <= 0.004) {
+          ripples.splice(i, 1);
+          continue;
+        }
+
+        // Primary silver specular ring
+        wCtx.strokeStyle = `rgba(255, 255, 255, ${a * 0.55})`;
+        wCtx.lineWidth = Math.max(0.6, 1.6 * (1 - progress));
+        wCtx.beginPath();
+        wCtx.arc(rp.x, rp.y, rp.r, 0, Math.PI * 2);
+        wCtx.stroke();
+
+        // Trailing inner liquid ring
+        if (rp.r > 22) {
+          wCtx.strokeStyle = `rgba(210, 214, 222, ${a * 0.24})`;
+          wCtx.lineWidth = 0.8;
+          wCtx.beginPath();
+          wCtx.arc(rp.x, rp.y, rp.r - 14, 0, Math.PI * 2);
+          wCtx.stroke();
+        }
+      }
+
+      // Render cursor wake particles
+      for (let i = wakeParticles.length - 1; i >= 0; i--) {
+        const p = wakeParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.018;
+        if (p.life <= 0) {
+          wakeParticles.splice(i, 1);
+          continue;
+        }
+        wCtx.fillStyle = `rgba(255, 255, 255, ${p.life * 0.36})`;
+        wCtx.beginPath();
+        wCtx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        wCtx.fill();
+      }
+
+      requestAnimationFrame(renderWater);
+    }
+    requestAnimationFrame(renderWater);
+
+    /*************************************************************************
+     * 2. SCROLL-DRIVEN CHOREOGRAPHY, PROGRESS & PARALLAX
+     *************************************************************************/
+    const scrollBar = document.getElementById('scrollBar');
+    const scrollPct = document.getElementById('scrollPct');
+    const activeSectionLabel = document.getElementById('activeSectionLabel');
+    const heroParallax = document.getElementById('heroParallax');
+    const navLinks = document.querySelectorAll('.nav-link');
+
+    function updateScroll() {
+      const scrollTop = window.scrollY;
+      const docHeight = document.documentElement.scrollHeight - window.innerHeight;
+      const pct = docHeight > 0 ? Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)) : 0;
+      scrollBar.style.width = `${pct}%`;
+      scrollPct.textContent = `${String(Math.round(pct)).padStart(2, '0')}%`;
+
+      // Smooth hero parallax drift
+      if (scrollTop < window.innerHeight * 1.2) {
+        const yOff = scrollTop * 0.16;
+        const opacity = Math.max(0, 1 - scrollTop / (window.innerHeight * 0.85));
+        heroParallax.style.transform = `translate3d(0, ${yOff}px, 0)`;
+        heroParallax.style.opacity = opacity;
+      }
+    }
+    window.addEventListener('scroll', updateScroll, { passive: true });
+    updateScroll();
+
+    // IntersectionObserver for silky editorial reveals
+    const revealObs = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('in-view');
+        }
+      });
+    }, { threshold: 0.12 });
+    document.querySelectorAll('.reveal').forEach(el => revealObs.observe(el));
+
+    // Active section indicator
+    const secObs = new IntersectionObserver((entries) => {
+      entries.forEach(entry => {
+        if (entry.isIntersecting) {
+          const id = entry.target.id;
+          activeSectionLabel.textContent = entry.target.dataset.section || '00 / INDEX';
+          navLinks.forEach(link => {
+            if (link.dataset.nav === id) link.classList.add('text-white');
+            else link.classList.remove('text-white');
+          });
+        }
+      });
+    }, { threshold: 0.35 });
+    document.querySelectorAll('section[id]').forEach(sec => secObs.observe(sec));
+
+    // Glossary & Essay Accordions
+    document.querySelectorAll('.acc-trigger').forEach(btn => {
+      btn.addEventListener('click', () => {
+        btn.parentElement.classList.toggle('open');
+      });
+    });
+
+    /*************************************************************************
+     * Helper to fit inner simulation canvases crisply + 3D projection helper
+     *************************************************************************/
+    function fitSimCanvas(c) {
+      const rect = c.getBoundingClientRect();
+      const d = Math.min(window.devicePixelRatio || 1, 2);
+      if (c.width !== Math.round(rect.width * d) || c.height !== Math.round(rect.height * d)) {
+        c.width = Math.round(rect.width * d);
+        c.height = Math.round(rect.height * d);
+      }
+      const ctx = c.getContext('2d');
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      return { ctx, w: rect.width, h: rect.height };
+    }
+
+    // Isometric / perspective 3D camera projection helper for pristine 3D models
+    function project3D(x, y, z, yaw, pitch, cx, cy, scale, fov = 560) {
+      const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
+      const cpitch = Math.cos(pitch), spitch = Math.sin(pitch);
+
+      // Rotate around Y (yaw)
+      const x1 = x * cyaw - z * syaw;
+      const z1 = x * syaw + z * cyaw;
+
+      // Rotate around X (pitch)
+      const y2 = y * cpitch - z1 * spitch;
+      const z2 = y * spitch + z1 * cpitch;
+
+      const persp = fov / Math.max(180, fov + z2);
+      return {
+        sx: cx + x1 * scale * persp,
+        sy: cy + y2 * scale * persp,
+        scale: persp,
+        depth: z2,
+      };
+    }
+
+    /*************************************************************************
+     * 3. CHAPTER 01: 3D Flexoelectric Bilayer & Dipole Model
+     *************************************************************************/
+    const slKappa = document.getElementById('slKappa');
+    const slShear = document.getElementById('slShear');
+    const bilayerCanvas = document.getElementById('bilayerCanvas');
+    let biTime = 0;
+
+    function updateCh1() {
+      const k = +slKappa.value;
+      const s = +slShear.value;
+      document.getElementById('valKappa').innerHTML = `${k} k<sub>B</sub>T`;
+      document.getElementById('valShear').textContent = `${s.toFixed(1)} Pa`;
+      const H = (s * 0.018) / Math.pow(k / 20, 0.55);
+      const ef = 22 + k * 0.45;
+      const Pf = 2 * ef * H;
+      const dV = Pf * 14.5;
+      document.getElementById('outPf').textContent = `${Pf.toFixed(1)} pC/m`;
+      document.getElementById('outDeltaV').textContent = `${dV.toFixed(1)} mV`;
+      document.getElementById('bilayerState').textContent = k > 40 ? 'Rigidified Persister State' : 'Baseline Fluid State';
+    }
+    slKappa.addEventListener('input', updateCh1);
+    slShear.addEventListener('input', updateCh1);
+    updateCh1();
+
+    function drawBilayer() {
+      const { ctx, w, h } = fitSimCanvas(bilayerCanvas);
+      biTime += 0.022;
+      const k = +slKappa.value;
+      const s = +slShear.value;
+      const amp = ((s * 0.28) / Math.pow(k / 18, 0.58)) + 0.14;
+      const thickness = 0.34;
+      const nxCount = 22;
+      const nzCount = 12;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const yaw = Math.sin(biTime * 0.35) * 0.42 - 0.22;
+      const pitch = 0.54;
+      const cx = w * 0.5;
+      const cy = h * 0.52;
+      const scale = Math.min(w, h) * 0.42;
+
+      // Build 3D top & bottom leaflet grids
+      const topGrid = [];
+      const botGrid = [];
+      for (let iz = 0; iz <= nzCount; iz++) {
+        const z = (iz / nzCount - 0.5) * 1.9;
+        const rowTop = [];
+        const rowBot = [];
+        for (let ix = 0; ix <= nxCount; ix++) {
+          const x = (ix / nxCount - 0.5) * 3.1;
+          const wave = Math.sin(x * 2.3 - biTime * 1.8) * Math.cos(z * 1.5) * amp;
+          const dw = Math.cos(x * 2.3 - biTime * 1.8) * Math.cos(z * 1.5) * amp * 2.3;
+          const normalLen = Math.hypot(dw, 1);
+          const nux = -dw / normalLen;
+          const nuy = 1 / normalLen;
+
+          rowTop.push(project3D(x - nux * thickness * 0.5, wave - nuy * thickness * 0.5, z, yaw, pitch, cx, cy, scale));
+          rowBot.push(project3D(x + nux * thickness * 0.5, wave + nuy * thickness * 0.5, z, yaw, pitch, cx, cy, scale));
+        }
+        topGrid.push(rowTop);
+        botGrid.push(rowBot);
+      }
+
+      // Subtle structural mesh lines across upper & lower leaflets
+      for (let iz = 0; iz <= nzCount; iz++) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        for (let ix = 0; ix <= nxCount; ix++) {
+          const p = topGrid[iz][ix];
+          if (ix === 0) ctx.moveTo(p.sx, p.sy);
+          else ctx.lineTo(p.sx, p.sy);
+        }
+        ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+        ctx.beginPath();
+        for (let ix = 0; ix <= nxCount; ix++) {
+          const p = botGrid[iz][ix];
+          if (ix === 0) ctx.moveTo(p.sx, p.sy);
+          else ctx.lineTo(p.sx, p.sy);
+        }
+        ctx.stroke();
+      }
+
+      // Lipid tails + flexoelectric dipole vectors + headgroup spheres
+      for (let iz = 0; iz <= nzCount; iz += 2) {
+        for (let ix = 0; ix <= nxCount; ix += 2) {
+          const pt = topGrid[iz][ix];
+          const pb = botGrid[iz][ix];
+          const alpha = Math.max(0.18, Math.min(0.95, 0.58 - pt.depth * 0.25));
+
+          // Hydrophobic core link
+          ctx.strokeStyle = `rgba(255,255,255,${alpha * 0.35})`;
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(pt.sx, pt.sy);
+          ctx.lineTo(pb.sx, pb.sy);
+          ctx.stroke();
+
+          // Flexoelectric dipole stem above top headgroup
+          const dipLen = Math.min(18, (s * 4.2) / Math.pow(k / 20, 0.5));
+          ctx.strokeStyle = `rgba(255,255,255,${alpha * 0.7})`;
+          ctx.beginPath();
+          ctx.moveTo(pt.sx, pt.sy);
+          ctx.lineTo(pt.sx, pt.sy - dipLen);
+          ctx.stroke();
+
+          // Top headgroup sphere
+          ctx.fillStyle = `rgba(255,255,255,${alpha})`;
+          ctx.beginPath();
+          ctx.arc(pt.sx, pt.sy, 3.1 * pt.scale, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Bottom headgroup sphere
+          ctx.fillStyle = `rgba(180,184,192,${alpha * 0.75})`;
+          ctx.beginPath();
+          ctx.arc(pb.sx, pb.sy, 2.5 * pb.scale, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      requestAnimationFrame(drawBilayer);
+    }
+    requestAnimationFrame(drawBilayer);
+
+    /*************************************************************************
+     * 4. CHAPTER 02: 3D Curved Nematic Director Manifold & ±1/2 Defects
+     *************************************************************************/
+    const defectCanvas = document.getElementById('defectCanvas');
+    const slPufa = document.getElementById('slPufa');
+    let dTime = 0;
+
+    function updateCh2() {
+      const p = +slPufa.value;
+      document.getElementById('valPufa').textContent = `${p}%`;
+      const energy = (6.0 + p * 0.24).toFixed(1);
+      document.getElementById('outDefectE').innerHTML = `${energy} k<sub>B</sub>T`;
+      const riskEl = document.getElementById('outPoreRisk');
+      const statusEl = document.getElementById('poreStatus');
+      if (p >= 72) {
+        riskEl.textContent = 'CRITICAL';
+        statusEl.textContent = 'Pore Nucleation Zone';
+      } else if (p >= 45) {
+        riskEl.textContent = 'ELEVATED';
+        statusEl.textContent = 'Peroxide Stress Rising';
+      } else {
+        riskEl.textContent = 'LOW';
+        statusEl.textContent = 'Intact Membrane';
+      }
+    }
+    slPufa.addEventListener('input', updateCh2);
+    updateCh2();
+
+    function drawDefects() {
+      const { ctx, w, h } = fitSimCanvas(defectCanvas);
+      dTime += 0.014;
+      const pufa = +slPufa.value / 100;
+      ctx.clearRect(0, 0, w, h);
+
+      const yaw = Math.cos(dTime * 0.4) * 0.36;
+      const pitch = 0.62;
+      const cx = w * 0.5;
+      const cy = h * 0.54;
+      const scale = Math.min(w, h) * 0.43;
+
+      // Defect positions on normalized [-1.2, 1.2] domain
+      const d1x = -0.45 + Math.cos(dTime * 0.8) * 0.14;
+      const d1z = -0.15 + Math.sin(dTime * 0.8) * 0.12;
+      const d2x = 0.45 - Math.cos(dTime * 0.8) * 0.14;
+      const d2z = 0.15 - Math.sin(dTime * 0.8) * 0.12;
+
+      const cols = 15;
+      const rows = 15;
+      const surfacePts = [];
+
+      for (let iz = 0; iz <= rows; iz++) {
+        const z = (iz / rows - 0.5) * 2.2;
+        const row = [];
+        for (let ix = 0; ix <= cols; ix++) {
+          const x = (ix / cols - 0.5) * 2.2;
+          const dist1 = Math.hypot(x - d1x, z - d1z);
+          const dist2 = Math.hypot(x - d2x, z - d2z);
+          const frustration = Math.exp(-dist1 * dist1 * 3.8) + Math.exp(-dist2 * dist2 * 3.8);
+          const y = -(0.14 + pufa * 0.28) * frustration + 0.06 * Math.sin(x * 2 + dTime) * Math.cos(z * 2);
+
+          const p3 = project3D(x, y, z, yaw, pitch, cx, cy, scale);
+          const angle = 0.5 * Math.atan2(z - d1z, x - d1x) - 0.5 * Math.atan2(z - d2z, x - d2x);
+          row.push({ p3, angle, frustration });
+        }
+        surfacePts.push(row);
+      }
+
+      // Subtle 3D surface grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+      ctx.lineWidth = 0.8;
+      for (let iz = 0; iz <= rows; iz++) {
+        ctx.beginPath();
+        for (let ix = 0; ix <= cols; ix++) {
+          const pt = surfacePts[iz][ix].p3;
+          if (ix === 0) ctx.moveTo(pt.sx, pt.sy);
+          else ctx.lineTo(pt.sx, pt.sy);
+        }
+        ctx.stroke();
+      }
+
+      // Orientational nematic director rods in 3D
+      for (let iz = 0; iz <= rows; iz++) {
+        for (let ix = 0; ix <= cols; ix++) {
+          const cell = surfacePts[iz][ix];
+          const { sx, sy, scale: sc } = cell.p3;
+          const len = 10 * sc;
+          const dx = Math.cos(cell.angle) * len;
+          const dy = Math.sin(cell.angle) * len * 0.65;
+          const alpha = Math.min(1, 0.24 + cell.frustration * (0.45 + pufa * 0.35));
+
+          ctx.strokeStyle = `rgba(255,255,255,${alpha})`;
+          ctx.lineWidth = cell.frustration > 0.35 ? 1.8 : 1;
+          ctx.beginPath();
+          ctx.moveTo(sx - dx, sy - dy);
+          ctx.lineTo(sx + dx, sy + dy);
+          ctx.stroke();
+        }
+      }
+
+      // Highlight +1/2 and -1/2 defect cores in 3D
+      [
+        { x: d1x, z: d1z, label: '+1/2 DEFECT' },
+        { x: d2x, z: d2z, label: '−1/2 DEFECT' },
+      ].forEach(def => {
+        const distD = Math.hypot(def.x - d1x, def.z - d1z);
+        const yD = -(0.14 + pufa * 0.28) * (distD < 0.01 ? 1 : 0.4);
+        const proj = project3D(def.x, yD, def.z, yaw, pitch, cx, cy, scale);
+        const rad = (11 + pufa * 14) * proj.scale;
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(proj.sx, proj.sy, rad, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(proj.sx, proj.sy, 3.2 * proj.scale, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.font = '500 10px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#d4d4d8';
+        ctx.fillText(def.label, proj.sx + 10, proj.sy - 8);
+      });
+
+      requestAnimationFrame(drawDefects);
+    }
+    requestAnimationFrame(drawDefects);
+
+    /*************************************************************************
+     * 5. CHAPTER 03: 3D Critical Casimir Lipid Lattice & CD36 Dimers
+     *************************************************************************/
+    const isingCanvas = document.getElementById('isingCanvas');
+    const slDt = document.getElementById('slDt');
+    const GRID = 26;
+    const spins = new Int8Array(GRID * GRID);
+    for (let i = 0; i < spins.length; i++) spins[i] = Math.random() > 0.5 ? 1 : -1;
+
+    const cd36 = Array.from({ length: 14 }, () => ({
+      x: Math.random() * GRID,
+      y: Math.random() * GRID,
+      c: Math.floor(Math.random() * 3),
+    }));
+    const anchors = [
+      { x: 8, y: 9 },
+      { x: 18, y: 13 },
+      { x: 12, y: 20 },
+    ];
+    let isingTime = 0;
+
+    function updateCh3() {
+      const dt = +slDt.value;
+      document.getElementById('valDt').textContent = `${dt.toFixed(1)} K`;
+      const xi = (4.2 / Math.max(0.2, dt)).toFixed(1);
+      const cl = Math.min(0.98, Math.max(0.12, 1 - dt / 9)).toFixed(2);
+      document.getElementById('outXi').textContent = `${xi} nm`;
+      document.getElementById('outCluster').textContent = cl;
+    }
+    slDt.addEventListener('input', updateCh3);
+    updateCh3();
+
+    function drawIsing() {
+      const { ctx, w, h } = fitSimCanvas(isingCanvas);
+      isingTime += 0.012;
+      const dt = +slDt.value;
+      const beta = 0.44 / (0.65 + dt * 0.14);
+
+      for (let step = 0; step < 260; step++) {
+        const i = Math.floor(Math.random() * GRID);
+        const j = Math.floor(Math.random() * GRID);
+        const idx = i * GRID + j;
+        const s = spins[idx];
+        const sumN =
+          spins[((i + 1) % GRID) * GRID + j] +
+          spins[((i - 1 + GRID) % GRID) * GRID + j] +
+          spins[i * GRID + ((j + 1) % GRID)] +
+          spins[i * GRID + ((j - 1 + GRID) % GRID)];
+        const dE = 2 * s * sumN;
+        if (dE <= 0 || Math.random() < Math.exp(-dE * beta)) {
+          spins[idx] = -s;
+        }
+      }
+
+      ctx.clearRect(0, 0, w, h);
+      const yaw = Math.sin(isingTime * 0.45) * 0.35 - 0.2;
+      const pitch = 0.64;
+      const cx = w * 0.5;
+      const cy = h * 0.54;
+      const scale = Math.min(w, h) * 0.46;
+
+      // Render 3D height-modulated lipid composition tiles
+      for (let i = 0; i < GRID; i++) {
+        for (let j = 0; j < GRID; j++) {
+          const sp = spins[i * GRID + j];
+          const x = (i / (GRID - 1) - 0.5) * 2.1;
+          const z = (j / (GRID - 1) - 0.5) * 2.1;
+          const y = sp === 1 ? -0.05 : 0.04;
+          const p3 = project3D(x, y, z, yaw, pitch, cx, cy, scale);
+
+          if (sp === 1) {
+            ctx.fillStyle = 'rgba(255,255,255,0.22)';
+          } else {
+            ctx.fillStyle = 'rgba(255,255,255,0.045)';
+          }
+          const r = 3.2 * p3.scale;
+          ctx.beginPath();
+          ctx.arc(p3.sx, p3.sy, r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+
+      // CD36 transmembrane inclusions rising above the bilayer in 3D
+      const pull = Math.max(0.01, (1 - dt / 8.5) * 0.045);
+      cd36.forEach(p => {
+        const a = anchors[p.c];
+        p.x += (a.x - p.x) * pull + (Math.random() - 0.5) * 0.22;
+        p.y += (a.y - p.y) * pull + (Math.random() - 0.5) * 0.22;
+        p.x = Math.max(1, Math.min(GRID - 2, p.x));
+        p.y = Math.max(1, Math.min(GRID - 2, p.y));
+
+        const x = (p.x / (GRID - 1) - 0.5) * 2.1;
+        const z = (p.y / (GRID - 1) - 0.5) * 2.1;
+        const baseP = project3D(x, -0.06, z, yaw, pitch, cx, cy, scale);
+        const topP = project3D(x, -0.34, z, yaw, pitch, cx, cy, scale);
+
+        ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.moveTo(baseP.sx, baseP.sy);
+        ctx.lineTo(topP.sx, topP.sy);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(topP.sx, topP.sy, 4.6 * topP.scale, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      requestAnimationFrame(drawIsing);
+    }
+    requestAnimationFrame(drawIsing);
+
+    /*************************************************************************
+     * 6. CHAPTER 04: 3D NUP98 Condensate Wetting & Nuclear Lamina Shell
+     *************************************************************************/
+    const wettingCanvas = document.getElementById('wettingCanvas');
+    const slGamma = document.getElementById('slGamma');
+    const slLamina = document.getElementById('slLamina');
+    let wetTime = 0;
+
+    function updateCh4() {
+      const g = +slGamma.value;
+      const l = +slLamina.value;
+      document.getElementById('valGamma').textContent = `${g} μN/m`;
+      document.getElementById('valLamina').textContent = `${l}%`;
+      const dp = (2 * g / 0.8).toFixed(1);
+      const indent = Math.round((g / 35) * (1 - l / 120) * 165);
+      const angle = Math.round(145 - (g / 35) * (1 - l / 150) * 58);
+      document.getElementById('outLaplace').textContent = `${dp} Pa`;
+      document.getElementById('outIndent').textContent = `${indent} nm`;
+      document.getElementById('outContactAngle').textContent = `θ = ${angle}°`;
+    }
+    slGamma.addEventListener('input', updateCh4);
+    slLamina.addEventListener('input', updateCh4);
+    updateCh4();
+
+    function drawWetting() {
+      const { ctx, w, h } = fitSimCanvas(wettingCanvas);
+      wetTime += 0.018;
+      const g = +slGamma.value;
+      const l = +slLamina.value;
+      const dent = (g / 35) * (1 - l / 125) * 0.58;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const yaw = Math.sin(wetTime * 0.4) * 0.35 - 0.15;
+      const pitch = 0.42;
+      const cx = w * 0.5;
+      const cy = h * 0.56;
+      const scale = Math.min(w, h) * 0.44;
+
+      // 3D deformed nuclear lamina sheet
+      const segs = 22;
+      const laminaGrid = [];
+      for (let iz = 0; iz <= segs; iz++) {
+        const z = (iz / segs - 0.5) * 2.2;
+        const row = [];
+        for (let ix = 0; ix <= segs; ix++) {
+          const x = (ix / segs - 0.5) * 2.2;
+          const r2 = x * x + z * z;
+          const well = Math.exp(-r2 * 2.2) * dent;
+          const y = 0.14 + well + 0.012 * Math.sin(x * 3 + wetTime) * Math.cos(z * 3);
+          row.push(project3D(x, y, z, yaw, pitch, cx, cy, scale));
+        }
+        laminaGrid.push(row);
+      }
+
+      // Lamina mesh lines
+      for (let iz = 0; iz <= segs; iz++) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+        ctx.lineWidth = 0.9;
+        ctx.beginPath();
+        for (let ix = 0; ix <= segs; ix++) {
+          const p = laminaGrid[iz][ix];
+          if (ix === 0) ctx.moveTo(p.sx, p.sy);
+          else ctx.lineTo(p.sx, p.sy);
+        }
+        ctx.stroke();
+      }
+      for (let ix = 0; ix <= segs; ix++) {
+        ctx.strokeStyle = 'rgba(255,255,255,0.14)';
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        for (let iz = 0; iz <= segs; iz++) {
+          const p = laminaGrid[iz][ix];
+          if (iz === 0) ctx.moveTo(p.sx, p.sy);
+          else ctx.lineTo(p.sx, p.sy);
+        }
+        ctx.stroke();
+      }
+
+      // 3D wireframe + shaded NUP98 condensate droplet wetting the pocket
+      const dropRadius = 0.46 + (g / 35) * 0.14;
+      const dropCenterY = 0.14 + dent - dropRadius * 0.42;
+      const centerProj = project3D(0, dropCenterY, 0, yaw, pitch, cx, cy, scale);
+      const pixelR = dropRadius * scale * centerProj.scale;
+
+      const grad = ctx.createRadialGradient(
+        centerProj.sx - pixelR * 0.32,
+        centerProj.sy - pixelR * 0.32,
+        pixelR * 0.06,
+        centerProj.sx,
+        centerProj.sy,
+        pixelR
+      );
+      grad.addColorStop(0, 'rgba(255,255,255,0.34)');
+      grad.addColorStop(0.68, 'rgba(200,204,212,0.12)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.03)');
+
+      ctx.fillStyle = grad;
+      ctx.strokeStyle = 'rgba(255,255,255,0.72)';
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.arc(centerProj.sx, centerProj.sy, pixelR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      // Latitude & longitude 3D contours across the NUP98 droplet
+      ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+      ctx.lineWidth = 0.8;
+      for (let lat = -2; lat <= 2; lat++) {
+        const ly = dropCenterY + (lat / 3) * dropRadius;
+        const lr = Math.sqrt(Math.max(0.01, dropRadius * dropRadius - Math.pow(lat / 3 * dropRadius, 2)));
+        ctx.beginPath();
+        for (let sIdx = 0; sIdx <= 24; sIdx++) {
+          const ang = (sIdx / 24) * Math.PI * 2;
+          const pt = project3D(Math.cos(ang) * lr, ly, Math.sin(ang) * lr, yaw, pitch, cx, cy, scale);
+          if (sIdx === 0) ctx.moveTo(pt.sx, pt.sy);
+          else ctx.lineTo(pt.sx, pt.sy);
+        }
+        ctx.stroke();
+      }
+
+      requestAnimationFrame(drawWetting);
+    }
+    requestAnimationFrame(drawWetting);
+  </script>
+</body>
+</html>
